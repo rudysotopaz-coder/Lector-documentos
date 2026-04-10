@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Lector Documentos GT</title>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --navy: #0d1b3e;
+    --navy2: #1A2464;
+    --blue: #2B3A8C;
+    --accent: #4A90E2;
+    --red: #C0392B;
+    --green: #00c47a;
+    --white: #ffffff;
+    --muted: rgba(255,255,255,0.45);
+    --card: rgba(255,255,255,0.05);
+    --border: rgba(255,255,255,0.1);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body {
+    min-height: 100vh;
+    background: linear-gradient(160deg, #0d1b3e 0%, #1A2464 50%, #0d1b3e 100%);
+    font-family: 'Oswald', sans-serif;
+    color: var(--white);
+  }
+
+  /* ── HEADER ── */
+  .hdr {
+    background: rgba(0,0,0,0.35);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 18px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .hdr-icon {
+    width: 40px; height: 40px;
+    background: var(--red);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+    box-shadow: 0 2px 12px rgba(192,57,43,0.4);
+    flex-shrink: 0;
+  }
+  .hdr-title { font-size: 17px; font-weight: 700; letter-spacing: 1.5px; }
+  .hdr-sub { font-size: 10px; color: var(--muted); letter-spacing: 1px; margin-top: 2px; }
+
+  /* ── BODY ── */
+  .wrap { padding: 20px 16px; max-width: 480px; margin: 0 auto; }
+
+  /* ── UPLOAD ZONE ── */
+  .upload-zone {
+    border: 2px dashed rgba(74,144,226,0.4);
+    border-radius: 18px;
+    padding: 36px 20px;
+    text-align: center;
+    background: var(--card);
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .upload-zone:active { border-color: var(--accent); background: rgba(74,144,226,0.08); }
+  .upload-zone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .upload-icon { font-size: 44px; margin-bottom: 12px; }
+  .upload-title { font-size: 17px; font-weight: 600; letter-spacing: 1px; margin-bottom: 6px; }
+  .upload-sub { font-size: 12px; color: var(--muted); line-height: 1.6; }
+
+  /* ── PREVIEW IMAGE ── */
+  #preview-wrap {
+    display: none;
+    margin-top: 18px;
+    border-radius: 14px;
+    overflow: hidden;
+    position: relative;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.5);
+  }
+  #preview-img { width: 100%; display: block; }
+  .preview-overlay {
+    position: absolute; inset: 0;
+    background: rgba(13,27,62,0.6);
+    display: flex; align-items: center; justify-content: center;
+    flex-direction: column; gap: 10px;
+  }
+  .spinner {
+    width: 44px; height: 44px;
+    border: 3px solid rgba(255,255,255,0.15);
+    border-top: 3px solid var(--accent);
+    border-radius: 50%;
+    animation: spin 0.9s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .overlay-text { font-size: 13px; color: rgba(255,255,255,0.8); letter-spacing: 1px; }
+
+  /* ── RESULT CARD ── */
+  #result-card {
+    display: none;
+    margin-top: 18px;
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: 0 6px 28px rgba(0,0,0,0.4);
+    animation: slideUp 0.35s ease;
+  }
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .result-header {
+    padding: 16px 20px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .result-doc-icon { font-size: 28px; }
+  .result-doc-type { font-size: 18px; font-weight: 700; letter-spacing: 1.5px; }
+  .result-doc-sub  { font-size: 11px; opacity: 0.6; margin-top: 2px; letter-spacing: 1px; }
+
+  .result-body { background: #fff; padding: 20px; }
+
+  .field-row {
+    display: flex;
+    flex-direction: column;
+    padding: 12px 0;
+    border-bottom: 1px solid #f0f0f0;
+  }
+  .field-row:last-child { border-bottom: none; }
+  .field-label {
+    font-size: 10px;
+    color: #999;
+    font-family: 'DM Mono', monospace;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .field-value {
+    font-size: 22px;
+    font-weight: 700;
+    color: #111;
+    letter-spacing: 0.5px;
+    line-height: 1.2;
+  }
+  .field-value.mono {
+    font-family: 'DM Mono', monospace;
+    font-size: 18px;
+    letter-spacing: 2px;
+    color: var(--navy2);
+  }
+
+  /* ── RAW JSON (colapsable) ── */
+  .raw-toggle {
+    background: none;
+    border: 1px solid rgba(255,255,255,0.15);
+    color: var(--muted);
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 11px;
+    font-family: 'DM Mono', monospace;
+    cursor: pointer;
+    margin-top: 14px;
+    width: 100%;
+    letter-spacing: 1px;
+    transition: background 0.2s;
+  }
+  .raw-toggle:hover { background: rgba(255,255,255,0.05); }
+  #raw-json {
+    display: none;
+    margin-top: 10px;
+    background: #0a0a0a;
+    border-radius: 10px;
+    padding: 14px;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: #00ff88;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    overflow-x: auto;
+    max-height: 220px;
+    overflow-y: auto;
+  }
+
+  /* ── ERROR ── */
+  #error-box {
+    display: none;
+    margin-top: 16px;
+    background: rgba(192,57,43,0.12);
+    border: 1px solid rgba(192,57,43,0.3);
+    border-radius: 12px;
+    padding: 16px;
+    font-size: 13px;
+    color: #ff8a7a;
+    text-align: center;
+    line-height: 1.5;
+  }
+
+  /* ── RESET BTN ── */
+  #btn-reset {
+    display: none;
+    margin-top: 14px;
+    width: 100%;
+    padding: 13px;
+    background: rgba(255,255,255,0.07);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 12px;
+    color: #fff;
+    font-family: 'Oswald', sans-serif;
+    font-size: 14px;
+    letter-spacing: 1.5px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  #btn-reset:hover { background: rgba(255,255,255,0.12); }
+
+  /* ── DOC CHIPS ── */
+  .chips {
+    display: flex; gap: 10px; margin-top: 22px;
+  }
+  .chip {
+    flex: 1;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 8px;
+    text-align: center;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 1px;
+  }
+  .chip-icon { font-size: 22px; display: block; margin-bottom: 5px; }
+
+  /* ── READING PROGRESS ── */
+  .reading-steps {
+    display: none;
+    margin-top: 14px;
+    gap: 8px;
+    flex-direction: column;
+  }
+  .step {
+    display: flex; align-items: center; gap: 10px;
+    background: rgba(255,255,255,0.04);
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 0.5px;
+    transition: all 0.3s;
+  }
+  .step.active { color: #fff; background: rgba(74,144,226,0.15); }
+  .step.done   { color: var(--green); background: rgba(0,196,122,0.08); }
+  .step-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: currentColor; flex-shrink: 0;
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="hdr">
+  <div class="hdr-icon">🔍</div>
+  <div>
+    <div class="hdr-title">LECTOR DE DOCUMENTOS GT</div>
+    <div class="hdr-sub">DPI · LICENCIA · PASAPORTE — PRUEBA</div>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <!-- UPLOAD -->
+  <div class="upload-zone" id="upload-zone">
+    <input type="file" accept="image/*" capture="environment" id="file-input">
+    <div class="upload-icon">📸</div>
+    <div class="upload-title">FOTOGRAFIAR DOCUMENTO</div>
+    <div class="upload-sub">
+      Toca para abrir la cámara o galería<br>
+      DPI · Licencia de conducir · Pasaporte
+    </div>
+  </div>
+
+  <!-- PREVIEW + OVERLAY -->
+  <div id="preview-wrap">
+    <img id="preview-img" src="" alt="doc">
+    <div class="preview-overlay" id="preview-overlay">
+      <div class="spinner"></div>
+      <div class="overlay-text" id="overlay-text">ANALIZANDO...</div>
+    </div>
+  </div>
+
+  <!-- READING STEPS -->
+  <div class="reading-steps" id="reading-steps">
+    <div class="step" id="step1"><div class="step-dot"></div>Enviando imagen a Claude Vision</div>
+    <div class="step" id="step2"><div class="step-dot"></div>Detectando tipo de documento</div>
+    <div class="step" id="step3"><div class="step-dot"></div>Extrayendo campos y MRZ</div>
+    <div class="step" id="step4"><div class="step-dot"></div>Parseando número y nombre</div>
+  </div>
+
+  <!-- RESULT -->
+  <div id="result-card">
+    <div class="result-header" id="result-header">
+      <div class="result-doc-icon" id="result-icon">🪪</div>
+      <div>
+        <div class="result-doc-type" id="result-type">DPI</div>
+        <div class="result-doc-sub">LECTURA AUTOMÁTICA</div>
+      </div>
+    </div>
+    <div class="result-body">
+      <div class="field-row">
+        <div class="field-label">Nombre Completo</div>
+        <div class="field-value" id="field-nombre">—</div>
+      </div>
+      <div class="field-row">
+        <div class="field-label">Número de Documento</div>
+        <div class="field-value mono" id="field-numero">—</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RAW JSON toggle -->
+  <button class="raw-toggle" id="btn-raw" style="display:none" onclick="toggleRaw()">
+    ▸ VER DATOS COMPLETOS (DEBUG)
+  </button>
+  <div id="raw-json"></div>
+
+  <!-- ERROR -->
+  <div id="error-box"></div>
+
+  <!-- RESET -->
+  <button id="btn-reset" onclick="resetAll()">↺ &nbsp;ESCANEAR OTRO</button>
+
+  <!-- CHIPS (idle) -->
+  <div class="chips" id="chips">
+    <div class="chip"><span class="chip-icon">🪪</span>DPI<br>MRZ 3×30</div>
+    <div class="chip"><span class="chip-icon">🚗</span>LICENCIA<br>OCR campos</div>
+    <div class="chip"><span class="chip-icon">📘</span>PASAPORTE<br>MRZ 2×44</div>
+  </div>
+
+</div><!-- /wrap -->
+
+<script>
+// ─── MRZ PARSERS ────────────────────────────────────────────────
+
+function fmtDate(raw) {
+  if (!raw || raw.length < 6) return raw;
+  const yy = raw.slice(0,2), mm = raw.slice(2,4), dd = raw.slice(4,6);
+  const year = parseInt(yy) > 30 ? `19${yy}` : `20${yy}`;
+  return `${dd}/${mm}/${year}`;
+}
+
+function parseMRZ_TD1(lines) {
+  // 3 × 30 — DPI
+  const [L1, L2, L3] = lines.map(l => l.replace(/\s/g,'').padEnd(30,'<'));
+  const docNum = L1.slice(5,14).replace(/<+$/,'');
+  const cui    = L2.slice(18,29).replace(/<+$/,'');
+  const namePart = L3.replace(/<+$/,'');
+  const parts    = namePart.split('<<');
+  const apellidos = (parts[0]||'').replace(/</g,' ').trim();
+  const nombres   = (parts[1]||'').replace(/</g,' ').trim();
+  return {
+    tipo: 'DPI',
+    nombre: `${nombres} ${apellidos}`.trim(),
+    numero: cui || docNum,
+    dob: fmtDate(L2.slice(0,6)),
+    exp: fmtDate(L2.slice(8,14)),
+    sexo: L2.slice(7,8)
+  };
+}
+
+function parseMRZ_TD3(lines) {
+  // 2 × 44 — Pasaporte
+  const [L1, L2] = lines.map(l => l.replace(/\s/g,'').padEnd(44,'<'));
+  const namePart = L1.slice(5).replace(/<+$/,'');
+  const parts    = namePart.split('<<');
+  const apellidos = (parts[0]||'').replace(/</g,' ').trim();
+  const nombres   = (parts[1]||'').replace(/</g,' ').trim();
+  const passport  = L2.slice(0,9).replace(/<+$/,'');
+  return {
+    tipo: 'Pasaporte',
+    nombre: `${nombres} ${apellidos}`.trim(),
+    numero: passport,
+    dob: fmtDate(L2.slice(13,19)),
+    exp: fmtDate(L2.slice(21,27))
+  };
+}
+
+// ─── CLAUDE VISION ──────────────────────────────────────────────
+
+async function scanDoc(base64, mime) {
+  const sys = `Eres un extractor de documentos de identidad guatemaltecos.
+Responde SOLO con JSON sin markdown ni backticks.
+
+DPI reverso (3 líneas MRZ de 30 chars exactos):
+{"docKind":"DPI_BACK","mrz":["linea1","linea2","linea3"],"rawFields":{"lugar_nacimiento":"","vecindad":"","estado_civil":"","fecha_vencimiento":""}}
+
+DPI frente:
+{"docKind":"DPI_FRONT","rawFields":{"cui":"","nombre":"","apellido":"","fecha_nacimiento":"","fecha_vencimiento":""}}
+
+Licencia de conducir guatemalteca:
+{"docKind":"LICENCIA","rawFields":{"nombre":"","fecha_nacimiento":"","tipo_sangre":"","restricciones":"","antiguedad":"","tipo_licencia":""}}
+
+Pasaporte (MRZ 2 líneas × 44 chars):
+{"docKind":"PASAPORTE","mrz":["linea1","linea2"],"rawFields":{"nombre":"","apellido":"","numero_pasaporte":"","fecha_nacimiento":"","fecha_vencimiento":""}}
+
+Extrae el MRZ con máxima precisión carácter por carácter. Usa < donde corresponde.`;
+
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 1000,
+      system: sys,
+      messages: [{
+        role: 'user',
+        content: [
+          { type: 'image', source: { type: 'base64', media_type: mime, data: base64 } },
+          { type: 'text', text: 'Extrae los datos de este documento guatemalteco.' }
+        ]
+      }]
+    })
+  });
+  const data = await res.json();
+  const text = (data.content || []).map(b => b.text || '').join('');
+  const clean = text.replace(/```json|```/g,'').trim();
+  return JSON.parse(clean);
+}
+
+// ─── STEPS ANIMATION ────────────────────────────────────────────
+
+function setStep(n) {
+  for (let i = 1; i <= 4; i++) {
+    const el = document.getElementById(`step${i}`);
+    el.className = 'step' + (i < n ? ' done' : i === n ? ' active' : '');
+  }
+}
+
+// ─── MAIN FLOW ──────────────────────────────────────────────────
+
+document.getElementById('file-input').addEventListener('change', async function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  // Reset UI
+  document.getElementById('result-card').style.display  = 'none';
+  document.getElementById('error-box').style.display    = 'none';
+  document.getElementById('btn-reset').style.display    = 'none';
+  document.getElementById('btn-raw').style.display      = 'none';
+  document.getElementById('raw-json').style.display     = 'none';
+  document.getElementById('chips').style.display        = 'none';
+  document.getElementById('upload-zone').style.display  = 'none';
+
+  // Show preview
+  const reader = new FileReader();
+  reader.onload = async (ev) => {
+    const dataUrl = ev.target.result;
+    const base64  = dataUrl.split(',')[1];
+    const mime    = file.type || 'image/jpeg';
+
+    document.getElementById('preview-img').src = dataUrl;
+    document.getElementById('preview-wrap').style.display = 'block';
+    document.getElementById('preview-overlay').style.display = 'flex';
+
+    // Steps
+    const stepsEl = document.getElementById('reading-steps');
+    stepsEl.style.display = 'flex';
+    setStep(1);
+
+    try {
+      // Step 1 → 2 after 0.6s
+      await delay(600); setStep(2);
+
+      const raw = await (async () => {
+        setStep(2);
+        const r = await scanDoc(base64, mime);
+        return r;
+      })();
+
+      setStep(3); await delay(400);
+      setStep(4); await delay(300);
+
+      // Parse result
+      let nombre = '—', numero = '—', tipo = 'Documento', icon = '📄', headerBg = '#1A2464';
+
+      if (raw.docKind === 'DPI_BACK' && raw.mrz?.length >= 3) {
+        const p = parseMRZ_TD1(raw.mrz);
+        nombre = p.nombre; numero = p.numero;
+        tipo = 'DPI'; icon = '🪪'; headerBg = '#1A2464';
+      } else if (raw.docKind === 'DPI_FRONT' && raw.rawFields) {
+        const f = raw.rawFields;
+        nombre = `${f.nombre || ''} ${f.apellido || ''}`.trim();
+        numero = f.cui || '—';
+        tipo = 'DPI (Frente)'; icon = '🪪'; headerBg = '#1A2464';
+      } else if (raw.docKind === 'LICENCIA' && raw.rawFields) {
+        nombre = raw.rawFields.nombre || '—';
+        numero = raw.rawFields.numero || '—';
+        tipo = 'LICENCIA'; icon = '🚗'; headerBg = '#1a5e1a';
+      } else if (raw.docKind === 'PASAPORTE') {
+        if (raw.mrz?.length >= 2) {
+          const p = parseMRZ_TD3(raw.mrz);
+          nombre = p.nombre; numero = p.numero;
+        } else if (raw.rawFields) {
+          nombre = `${raw.rawFields.nombre||''} ${raw.rawFields.apellido||''}`.trim();
+          numero = raw.rawFields.numero_pasaporte || '—';
+        }
+        tipo = 'PASAPORTE'; icon = '📘'; headerBg = '#6B1A1A';
+      }
+
+      // Render result
+      document.getElementById('result-header').style.background = headerBg;
+      document.getElementById('result-icon').textContent  = icon;
+      document.getElementById('result-type').textContent  = tipo;
+      document.getElementById('field-nombre').textContent = nombre || '—';
+      document.getElementById('field-numero').textContent = numero || '—';
+      document.getElementById('result-card').style.display = 'block';
+
+      // Raw JSON
+      document.getElementById('raw-json').textContent = JSON.stringify(raw, null, 2);
+      document.getElementById('btn-raw').style.display = 'block';
+
+      // Hide overlay
+      document.getElementById('preview-overlay').style.display = 'none';
+
+    } catch(err) {
+      document.getElementById('preview-overlay').style.display = 'none';
+      document.getElementById('error-box').style.display = 'block';
+      document.getElementById('error-box').innerHTML =
+        `⚠️ No se pudo procesar el documento<br><small style="opacity:0.6">${err.message}</small>`;
+    }
+
+    stepsEl.style.display = 'none';
+    document.getElementById('btn-reset').style.display = 'block';
+  };
+  reader.readAsDataURL(file);
+});
+
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function toggleRaw() {
+  const el = document.getElementById('raw-json');
+  const btn = document.getElementById('btn-raw');
+  if (el.style.display === 'none') {
+    el.style.display = 'block';
+    btn.textContent = '▾ OCULTAR DATOS COMPLETOS (DEBUG)';
+  } else {
+    el.style.display = 'none';
+    btn.textContent = '▸ VER DATOS COMPLETOS (DEBUG)';
+  }
+}
+
+function resetAll() {
+  document.getElementById('upload-zone').style.display  = 'block';
+  document.getElementById('preview-wrap').style.display = 'none';
+  document.getElementById('result-card').style.display  = 'none';
+  document.getElementById('error-box').style.display    = 'none';
+  document.getElementById('btn-reset').style.display    = 'none';
+  document.getElementById('btn-raw').style.display      = 'none';
+  document.getElementById('raw-json').style.display     = 'none';
+  document.getElementById('chips').style.display        = 'flex';
+  document.getElementById('reading-steps').style.display = 'none';
+  document.getElementById('file-input').value = '';
+}
+</script>
+</body>
+</html>
